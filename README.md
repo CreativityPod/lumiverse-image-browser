@@ -1,6 +1,6 @@
 # Lumiverse Image Browser
 
-**Current version:** 0.1.9
+**Current version:** 0.1.10
 
 Browse, preview, select, and safely remove unreferenced images stored by Lumiverse without opening a shell in the Docker container.
 
@@ -17,7 +17,7 @@ Browse, preview, select, and safely remove unreferenced images stored by Lumiver
 - Full-resolution, contained image previews; stored videos use native controls
 - Videos have a **▶ Video** badge on their thumbnails, including when a still poster is shown
 - Missing dimensions are read from the original media when its preview loads and appear on its card for the current browser session
-- Optional single-image picker for QuickGen v0.1.7 or later, opening on Generated with full-library search, still-image filtering, and **Use image** / **Cancel** controls
+- Optional single-image picker for Living Cast in Story Continuity Engine v1.10.1 or later (opens on All) and QuickGen v0.1.7 or later (opens on Generated) with full-library search, still-image filtering, and **Use image** / **Cancel** controls
 - Shared image cards and thumbnail previews in both modes; select one image with its radio control in the picker, then confirm with **Use image**
 - Reopening the picker from QuickGen reveals its current source image on the correct page and marks it selected; uploaded images open in Non-generated, while missing selections fall back to Generated page 1 with a notice
 - Multi-selection across loaded pages in the normal management view
@@ -63,9 +63,11 @@ npm run check
 ## Known boundaries
 
 - Accurate reference badges cannot be displayed before a safe deletion attempt with the current public Spindle API.
-- In the normal management view, search filters the currently loaded page; use the page controls to browse the rest of the collection. In the QuickGen picker, search covers the full library of still images.
+- In the normal management view, search filters the currently loaded page; use the page controls to browse the rest of the collection. In either single-image picker, search covers the full library of still images.
 - The extension uses Lumiverse's authenticated image URLs and must run inside the signed-in Lumiverse application.
 
 ## Version history
+
+- **0.1.10** — In Manage Living Cast, select **Image Browser**, choose a PNG, JPEG or WebP, then select **Use image**. Living Cast opens the original for cropping. This leaves your library and browsing preferences unchanged.
 
 - **0.1.9** — Added a single-image picker for QuickGen, with library-wide search, generated and non-generated filters, previews, and cancellation.
