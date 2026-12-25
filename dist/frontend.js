@@ -309,6 +309,7 @@ export function setup(ctx) {
   let browserState = null
   const previewModals = new Set()
   const pickerEvents = { probe: 'image_browser:picker:probe', availability: 'image_browser:picker:availability', request: 'image_browser:picker:request', result: 'image_browser:picker:result', cancel: 'image_browser:picker:cancel' }
+  const pickerRequesters = ['quick_gen', 'story_continuity_engine']
   let permissionGranted = null
   let disposed = false
   let showWidget = true
@@ -326,7 +327,11 @@ export function setup(ctx) {
   }
 
   function announcePicker() {
-    emitPicker(pickerEvents.availability, { version: 1, provider: 'image_browser', available: !disposed && permissionGranted === true })
+    emitPicker(pickerEvents.availability, {
+      version: 1, provider: 'image_browser', requesters: [...pickerRequesters],
+      available: !disposed && permissionGranted === true,
+      reason: disposed ? 'unloaded' : permissionGranted === false ? 'permission' : undefined,
+    })
   }
   function sendPickerResult(picker, status, extra = {}) {
     emitPicker(pickerEvents.result, { version: 1, provider: 'image_browser', requester: picker.requester, requestId: picker.requestId, status, ...extra })
@@ -340,7 +345,7 @@ export function setup(ctx) {
   }
   const unsubscribePickerProbe = ctx.events?.on(pickerEvents.probe, announcePicker)
   const unsubscribePickerRequest = ctx.events?.on(pickerEvents.request, (request) => {
-    if (request?.version !== 1 || request.requester !== 'quick_gen' || typeof request.requestId !== 'string' || !request.requestId || request.requestId.length > 256 || disposed) return
+    if (request?.version !== 1 || !pickerRequesters.includes(request.requester) || typeof request.requestId !== 'string' || !request.requestId || request.requestId.length > 256 || disposed) return
     if (permissionGranted !== true || browserModal) {
       sendPickerResult(request, 'error', { error: browserModal ? 'Image Browser is already open. Close it and try again.' : 'Enable Image Browser and grant its Images permission.' })
       return
@@ -688,7 +693,7 @@ export function setup(ctx) {
 
   async function openBrowser(request = null) {
     if (disposed || browserModal) return
-    const picker = request?.requester === 'quick_gen' && request.version === 1 ? request : null
+    const picker = request?.version === 1 && pickerRequesters.includes(request.requester) ? request : null
     browserModal = ctx.ui.showModal({
       title: 'Image Browser',
       width: 1120,
@@ -707,7 +712,7 @@ export function setup(ctx) {
       protectedImages: new Map(),
       mediaDimensions: new Map(),
       query: '',
-      imageFilter: picker ? 'generated' : 'all',
+      imageFilter: picker?.requester === 'quick_gen' ? 'generated' : 'all',
       loading: true,
       storageReady: false,
       storageError: '',
@@ -1155,7 +1160,14 @@ export function setup(ctx) {
           const { result } = await rpc('image_browser_get', { imageId: state.selectedImage.id })
           if (browserState !== state || !state.picker) return
           if (!result || !String(result.mime_type || '').startsWith('image/')) throw new Error('This image is unavailable. Choose another image.')
-          finishPicker('selected', { imageId: result.id })
+          if (state.picker.requester === 'story_continuity_engine') {
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(result.mime_type)) {
+              throw new Error('Choose a PNG, JPEG or WebP for Living Cast.')
+            }
+            finishPicker('selected', { imageId: result.id, url: result.url })
+          } else {
+            finishPicker('selected', { imageId: result.id })
+          }
         } catch (error) {
           if (browserState !== state) return
           state.status = error instanceof Error ? error.message : String(error)

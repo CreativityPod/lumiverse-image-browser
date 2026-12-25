@@ -119,6 +119,39 @@ function findElement(root, predicate) {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
+test('Living Cast opens All and receives the confirmed original, with live permission updates', async (t) => {
+  const h = browserHarness(t)
+  await flush()
+  const request = { version: 1, requester: 'story_continuity_engine', requestId: 'portrait' }
+  h.emit('image_browser:picker:probe', request)
+  assert.ok(h.eventMessages.at(-1).payload.requesters.includes(request.requester))
+  h.emit('image_browser:picker:request', { ...request, requester: 'unknown' })
+  assert.equal(h.modal, null)
+  h.emit('image_browser:picker:request', request)
+  await flush()
+  assert.equal(h.requests.find(r => r.type === 'image_browser_list').imageFilter, 'all')
+  const radio = h.find(el => el.name === 'image-browser-picker-selection')
+  radio.checked = true
+  radio.dispatch('change')
+  const url = '/api/v1/images/image-1'
+  h.fullImages.set('image-1', { ...h.items[0], url, mime_type: 'image/svg+xml' })
+  h.find(el => el.textContent === 'Use image').dispatch('click')
+  await flush()
+  assert.ok(h.find(el => el.textContent.includes('Choose a PNG')))
+  h.fullImages.set('image-1', { ...h.items[0], url })
+  h.find(el => el.textContent === 'Use image').dispatch('click')
+  await flush()
+  assert.deepEqual(h.eventMessages.at(-1).payload, {
+    ...request, provider: 'image_browser', status: 'selected', imageId: 'image-1', url,
+  })
+  for (const granted of [false, true]) {
+    h.receive({ type: 'image_browser_permission_changed', permission: 'images', granted })
+    const message = h.eventMessages.at(-1).payload
+    assert.equal(message.available, granted)
+    if (!granted) assert.equal(message.reason, 'permission')
+  }
+})
+
 test('QuickGen picker replaces selection, excludes videos, and sends one confirmed image', async (t) => {
   const h = browserHarness(t)
   h.items = [
